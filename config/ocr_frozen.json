@@ -1,0 +1,109 @@
+{
+  "lang": "eng",
+  "word_conf_min": 30,
+  "line_min_chars": 4,
+  "max_non_ascii_letter_ratio": 0.5,
+  "upscale_if_width_lt": 1200,
+  "upscale_factor": 2,
+  "invert_if_mean_luminance_lt": 0.4,
+  "candidate_psm": [
+    6,
+    11,
+    12
+  ],
+  "candidate_preprocess": [
+    "none",
+    "rule"
+  ],
+  "rupee_replacement": "Rs",
+  "preprocess": "rule",
+  "psm": 12,
+  "tuning_split": "contextdp_train_plus_val",
+  "n_tuning_images": 129,
+  "selected": {
+    "preprocess": "rule",
+    "psm": 12,
+    "n_images": 129,
+    "boxes_covered": 52,
+    "boxes_total": 71,
+    "box_coverage": 0.7324,
+    "mean_line_conf": 87.74,
+    "total_lines": 3524,
+    "sec_per_image": 2.0362,
+    "wall_s": 67.34
+  },
+  "evidence": [
+    {
+      "preprocess": "none",
+      "psm": 6,
+      "n_images": 129,
+      "boxes_covered": 22,
+      "boxes_total": 71,
+      "box_coverage": 0.3099,
+      "mean_line_conf": 80.49,
+      "total_lines": 2034,
+      "sec_per_image": 0.6751,
+      "wall_s": 23.59
+    },
+    {
+      "preprocess": "none",
+      "psm": 11,
+      "n_images": 129,
+      "boxes_covered": 51,
+      "boxes_total": 71,
+      "box_coverage": 0.7183,
+      "mean_line_conf": 87.52,
+      "total_lines": 3532,
+      "sec_per_image": 1.1364,
+      "wall_s": 38.43
+    },
+    {
+      "preprocess": "none",
+      "psm": 12,
+      "n_images": 129,
+      "boxes_covered": 52,
+      "boxes_total": 71,
+      "box_coverage": 0.7324,
+      "mean_line_conf": 87.66,
+      "total_lines": 3532,
+      "sec_per_image": 1.7837,
+      "wall_s": 58.89
+    },
+    {
+      "preprocess": "rule",
+      "psm": 6,
+      "n_images": 129,
+      "boxes_covered": 22,
+      "boxes_total": 71,
+      "box_coverage": 0.3099,
+      "mean_line_conf": 80.54,
+      "total_lines": 2040,
+      "sec_per_image": 1.1032,
+      "wall_s": 36.9
+    },
+    {
+      "preprocess": "rule",
+      "psm": 11,
+      "n_images": 129,
+      "boxes_covered": 51,
+      "boxes_total": 71,
+      "box_coverage": 0.7183,
+      "mean_line_conf": 87.58,
+      "total_lines": 3526,
+      "sec_per_image": 1.0941,
+      "wall_s": 36.75
+    },
+    {
+      "preprocess": "rule",
+      "psm": 12,
+      "n_images": 129,
+      "boxes_covered": 52,
+      "boxes_total": 71,
+      "box_coverage": 0.7324,
+      "mean_line_conf": 87.74,
+      "total_lines": 3524,
+      "sec_per_image": 2.0362,
+      "wall_s": 67.34
+    }
+  ]
+}
