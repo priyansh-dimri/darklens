@@ -1,0 +1,49 @@
+{
+  "tier": "C",
+  "model_name": "distilbert-base-uncased",
+  "seeds": [0, 1],
+  "text": {
+    "max_len": 48,
+    "padding": "max_length",
+    "truncation": true
+  },
+  "training": {
+    "optimizer": "AdamW",
+    "lr": 3e-5,
+    "weight_decay": 0.01,
+    "batch_size": 32,
+    "eval_batch_size": 64,
+    "epochs": 4,
+    "warmup_ratio": 0.1,
+    "max_grad_norm": 1.0,
+    "use_pos_weight": true,
+    "ocr_noise_p": 0.3
+  },
+  "selection": {
+    "primary_metric": "contextdp_val_pr_auc",
+    "tie_break_tol": 0.01,
+    "tie_break_metric": "d1_val_f1"
+  },
+  "configs": [
+    {
+      "name": "base",
+      "sources": ["d1"],
+      "ocr_noise": false
+    },
+    {
+      "name": "ocr_noise",
+      "sources": ["d1"],
+      "ocr_noise": true
+    },
+    {
+      "name": "ocr_noise_ctx_neg",
+      "sources": ["d1", "ctx_neg"],
+      "ocr_noise": true
+    },
+    {
+      "name": "ocr_noise_ctx_neg_pos",
+      "sources": ["d1", "ctx_neg", "ctx_pos"],
+      "ocr_noise": true
+    }
+  ]
+}
