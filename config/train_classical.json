@@ -1,0 +1,105 @@
+{
+  "tier": "A",
+  "seed": 42,
+  "model_seed": 0,
+  "ocr_noise_p": 0.3,
+  "digit_mask_replacement": "0",
+  "features": {
+    "word_tfidf": {
+      "ngram_range": [1, 2],
+      "sublinear_tf": true
+    },
+    "char_tfidf": {
+      "analyzer": "char_wb",
+      "ngram_range": [2, 5],
+      "sublinear_tf": true
+    }
+  },
+  "models": [
+    {
+      "family": "LogisticRegression",
+      "C_grid": [0.5, 1.0, 2.0, 5.0, 10.0],
+      "class_weight": "balanced",
+      "max_iter": 2000
+    },
+    {
+      "family": "LinearSVC_Calibrated",
+      "C_grid": [0.1, 0.5, 1.0],
+      "max_iter": 5000,
+      "calibration_method": "sigmoid",
+      "calibration_cv": 5
+    },
+    {
+      "family": "ComplementNB",
+      "alpha_grid": [0.1, 0.5, 1.0]
+    }
+  ],
+  "selection": {
+    "primary_metric": "contextdp_val_pr_auc",
+    "tie_break_tol": 0.01,
+    "tie_break_metric": "d1_val_f1",
+    "simplicity_order": [
+      "ComplementNB",
+      "LogisticRegression",
+      "LinearSVC_Calibrated"
+    ]
+  },
+  "switch_configs": [
+    {
+      "cfg_id": "noise0_ctxneg0_ctxpos0",
+      "ocr_noise": false,
+      "ctx_neg": false,
+      "ctx_pos": false,
+      "sources": ["d1"]
+    },
+    {
+      "cfg_id": "noise0_ctxneg0_ctxpos1",
+      "ocr_noise": false,
+      "ctx_neg": false,
+      "ctx_pos": true,
+      "sources": ["d1", "ctx_pos"]
+    },
+    {
+      "cfg_id": "noise0_ctxneg1_ctxpos0",
+      "ocr_noise": false,
+      "ctx_neg": true,
+      "ctx_pos": false,
+      "sources": ["d1", "ctx_neg"]
+    },
+    {
+      "cfg_id": "noise0_ctxneg1_ctxpos1",
+      "ocr_noise": false,
+      "ctx_neg": true,
+      "ctx_pos": true,
+      "sources": ["d1", "ctx_neg", "ctx_pos"]
+    },
+    {
+      "cfg_id": "noise1_ctxneg0_ctxpos0",
+      "ocr_noise": true,
+      "ctx_neg": false,
+      "ctx_pos": false,
+      "sources": ["d1"]
+    },
+    {
+      "cfg_id": "noise1_ctxneg0_ctxpos1",
+      "ocr_noise": true,
+      "ctx_neg": false,
+      "ctx_pos": true,
+      "sources": ["d1", "ctx_pos"]
+    },
+    {
+      "cfg_id": "noise1_ctxneg1_ctxpos0",
+      "ocr_noise": true,
+      "ctx_neg": true,
+      "ctx_pos": false,
+      "sources": ["d1", "ctx_neg"]
+    },
+    {
+      "cfg_id": "noise1_ctxneg1_ctxpos1",
+      "ocr_noise": true,
+      "ctx_neg": true,
+      "ctx_pos": true,
+      "sources": ["d1", "ctx_neg", "ctx_pos"]
+    }
+  ]
+}

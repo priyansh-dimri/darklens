@@ -1,0 +1,58 @@
+{
+  "tier": "B",
+  "model_name": "CharCNN",
+  "seeds": [0, 1, 2],
+  "text": {
+    "lowercase": true,
+    "min_freq": 2,
+    "pad_token": "<pad>",
+    "pad_id": 0,
+    "unk_token": "<unk>",
+    "unk_id": 1,
+    "max_len": 96
+  },
+  "architecture": {
+    "embedding_dim": 32,
+    "kernel_sizes": [3, 4, 5],
+    "num_filters": 128,
+    "dropout": 0.3
+  },
+  "training": {
+    "optimizer": "AdamW",
+    "lr": 0.001,
+    "weight_decay": 0.01,
+    "batch_size": 64,
+    "max_epochs": 30,
+    "early_stopping_patience": 4,
+    "early_stopping_metric": "d1_val_loss",
+    "use_pos_weight": true,
+    "ocr_noise_p": 0.3
+  },
+  "selection": {
+    "primary_metric": "contextdp_val_pr_auc",
+    "tie_break_tol": 0.01,
+    "tie_break_metric": "d1_val_f1"
+  },
+  "configs": [
+    {
+      "name": "base",
+      "sources": ["d1"],
+      "ocr_noise": false
+    },
+    {
+      "name": "ocr_noise",
+      "sources": ["d1"],
+      "ocr_noise": true
+    },
+    {
+      "name": "ocr_noise_ctx_neg",
+      "sources": ["d1", "ctx_neg"],
+      "ocr_noise": true
+    },
+    {
+      "name": "ocr_noise_ctx_neg_pos",
+      "sources": ["d1", "ctx_neg", "ctx_pos"],
+      "ocr_noise": true
+    }
+  ]
+}
