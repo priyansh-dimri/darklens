@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DarkLens — Offline Screenshot Labelling Tool</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #273449;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --amber: #f59e0b;
+      --green: #22c55e;
+      --red: #ef4444;
+      --pink: #ec4899;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      font-size: 13px;
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--accent);
+      letter-spacing: 0.3px;
+    }
+    .badge {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .badge.saved { color: var(--green); border-color: rgba(34, 197, 94, 0.4); }
+    .badge.saving { color: var(--amber); border-color: rgba(245, 158, 11, 0.4); }
+    .badge.error { color: var(--red); border-color: rgba(239, 68, 68, 0.5); }
+    .progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 210px;
+    }
+    .progress-bar {
+      width: 120px;
+      height: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--green);
+      width: 0%;
+      transition: width 0.2s ease;
+    }
+    .spacer { flex: 1; }
+    select, input[type="text"], textarea, button {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12.5px;
+      font-family: inherit;
+    }
+    button {
+      cursor: pointer;
+      background: var(--panel-2);
+      font-weight: 600;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
+    button.primary:hover:not(:disabled) { background: #0369a1; }
+    button.success { background: #15803d; border-color: #22c55e; color: #fff; }
+    button.danger { background: #991b1b; border-color: #ef4444; color: #fff; }
+    button.active-mode { background: #be185d; border-color: var(--pink); color: #fff; }
+
+    .app-progress-strip {
+      background: #162032;
+      border-bottom: 1px solid var(--border);
+      padding: 5px 14px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      align-items: center;
+      font-size: 12px;
+    }
+    .app-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .app-pill.active { border-color: var(--accent); color: var(--accent); }
+    .app-pill.complete { border-color: rgba(34, 197, 94, 0.5); }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 410px;
+      min-height: 0;
+    }
+    .viewer-pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border-right: 1px solid var(--border);
+      background: #090e1a;
+    }
+    .viewer-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .canvas-scroll {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 12px;
+    }
+    .canvas-stage {
+      position: relative;
+      display: inline-block;
+      line-height: 0;
+      user-select: none;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
+    }
+    .canvas-stage img {
+      display: block;
+      max-height: calc(100vh - 150px);
+      width: auto;
+      height: auto;
+    }
+    .canvas-stage.actual-size img {
+      max-height: none;
+    }
+    .canvas-stage svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .canvas-stage.draw-mode svg {
+      cursor: crosshair;
+    }
+
+    .ocr-box {
+      fill: rgba(56, 189, 248, 0.08);
+      stroke: rgba(56, 189, 248, 0.7);
+      stroke-width: 2;
+      cursor: pointer;
+    }
+    .ocr-box:hover {
+      fill: rgba(56, 189, 248, 0.24);
+      stroke-width: 3;
+    }
+    .ocr-box.assigned {
+      fill: rgba(34, 197, 94, 0.14);
+      stroke: rgba(34, 197, 94, 0.9);
+    }
+    .ocr-box.selected {
+      fill: rgba(245, 158, 11, 0.28);
+      stroke: #f59e0b;
+      stroke-width: 3.5;
+    }
+    .ocr-box.highlighted {
+      fill: rgba(168, 85, 247, 0.3);
+      stroke: #c084fc;
+      stroke-width: 4;
+    }
+    .extra-box {
+      fill: rgba(236, 72, 153, 0.18);
+      stroke: #ec4899;
+      stroke-width: 2.5;
+      stroke-dasharray: 6 4;
+    }
+    .draft-box {
+      fill: rgba(236, 72, 153, 0.22);
+      stroke: #f472b6;
+      stroke-width: 2.5;
+      stroke-dasharray: 5 3;
+    }
+    .box-tag {
+      font-size: 16px;
+      font-weight: 700;
+      fill: #0f172a;
+      pointer-events: none;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow-y: auto;
+      background: var(--panel);
+      padding: 10px 12px;
+      gap: 10px;
+    }
+    .card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card h3 {
+      margin: 0;
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .row > label {
+      min-width: 82px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .row > select, .row > input[type="text"] {
+      flex: 1;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 12px;
+      max-width: 100%;
+    }
+    .chip .txt {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 220px;
+    }
+    .chip button {
+      padding: 0 4px;
+      font-size: 11px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+    }
+    .chip button:hover { color: var(--red); }
+
+    .instance-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .instance-card.hovered { border-color: var(--purple); }
+    .instance-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ocr-lines-list {
+      max-height: 190px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .ocr-line-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 6px;
+      border-radius: 5px;
+      background: var(--bg);
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .ocr-line-row:hover { border-color: var(--accent); }
+    .ocr-line-row.selected { border-color: var(--amber); background: rgba(245, 158, 11, 0.12); }
+    .ocr-line-row.assigned { border-color: rgba(34, 197, 94, 0.5); }
+
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      color: var(--muted);
+      max-width: 420px;
+      padding: 24px;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      max-width: 820px;
+      width: 100%;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-head {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+    }
+    .modal-body {
+      padding: 14px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      line-height: 1.5;
+      font-size: 13px;
+    }
+    .mini-modal { max-width: 420px; }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="brand">DarkLens Labeller</span>
+    <span class="badge" id="labellerBadge">labeller: default</span>
+    <div class="progress-wrap">
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <span id="progressText">0 / 0 (0%)</span>
+    </div>
+    <select id="appFilter" title="Filter by app">
+      <option value="__ALL__">All apps</option>
+    </select>
+    <select id="itemSelect" title="Jump to screenshot" style="max-width: 240px;"></select>
+    <button id="prevBtn" title="Previous screenshot ([)">&larr; Prev</button>
+    <button id="nextBtn" title="Next screenshot (])">Next &rarr;</button>
+    <button id="nextUnlabelledBtn" title="Jump to next unlabelled screenshot">Next Unlabelled</button>
+    <div class="spacer"></div>
+    <span class="badge saved" id="saveStatus">Ready</span>
+    <button id="codebookBtn">Codebook</button>
+  </header>
+
+  <div class="app-progress-strip" id="appProgressStrip"></div>
+
+  <main>
+    <section class="viewer-pane">
+      <div class="viewer-toolbar">
+        <span id="currentItemLabel" style="font-weight: 600;">No screenshot loaded</span>
+        <span class="badge" id="dimsBadge">0 x 0</span>
+        <div class="spacer"></div>
+        <button id="drawMissingBtn" title="Drag a rectangle on the screenshot to add missing OCR text">
+          + Add missing text
+        </button>
+        <button id="toggleLabelsBtn" title="Toggle line ID tags">Hide IDs</button>
+        <button id="toggleZoomBtn" title="Switch fit-to-screen vs 1:1 pixels">Zoom: Fit</button>
+      </div>
+      <div class="canvas-scroll" id="canvasScroll">
+        <div class="empty-state" id="emptyState">
+          No screenshots found in the configured images directory.
+          Add app subfolders under <code>indian_screens/&lt;app&gt;/</code> and reload.
+        </div>
+        <div class="canvas-stage" id="canvasStage" style="display: none;">
+          <img id="screenImg" alt="Screenshot" draggable="false" />
+          <svg id="overlaySvg"></svg>
+        </div>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="card">
+        <h3>Screen Metadata</h3>
+        <div class="row">
+          <label for="screenTypeSelect">Screen Type</label>
+          <select id="screenTypeSelect">
+            <option value="">-- select screen type --</option>
+          </select>
+        </div>
+        <button id="noDpBtn">No dark patterns on this screen</button>
+      </div>
+
+      <div class="card">
+        <h3>
+          <span>New Instance (Select lines &amp; Group)</span>
+          <button id="clearSelBtn" style="padding: 2px 6px; font-size: 11px;">Clear</button>
+        </h3>
+        <div style="font-size: 12px; color: var(--muted);" id="selHint">
+          Click OCR boxes on the image (or lines below) to select them, or draw missing text.
+        </div>
+        <div class="chips" id="stagedLinesChips"></div>
+        <div class="chips" id="stagedExtraChips"></div>
+        <div class="row">
+          <label for="newCategorySelect">Category</label>
+          <select id="newCategorySelect"></select>
+        </div>
+        <div class="row">
+          <label for="newNoteInput">Note</label>
+          <input type="text" id="newNoteInput" placeholder="Optional note..." />
+        </div>
+        <div class="row">
+          <label style="min-width: auto; display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text);">
+            <input type="checkbox" id="newUncertainCheck" />
+            Uncertain
+          </label>
+          <div class="spacer"></div>
+          <button id="groupBtn" class="primary">Group into Instance</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>
+          <span>Instances on Screen (<span id="instancesCount">0</span>)</span>
+        </h3>
+        <div id="instancesList" style="display: flex; flex-direction: column; gap: 8px;"></div>
+      </div>
+
+      <div class="card">
+        <h3>
+          <span>OCR Lines (<span id="ocrLinesCount">0</span>)</span>
+        </h3>
+        <div class="ocr-lines-list" id="ocrLinesList"></div>
+      </div>
+    </aside>
+  </main>
+
+  <div class="modal-backdrop" id="extraTextModal">
+    <div class="modal mini-modal">
+      <div class="modal-head">
+        <span>Add Missing OCR Text</span>
+        <button id="cancelExtraBtn">Cancel</button>
+      </div>
+      <div class="modal-body" style="white-space: normal; display: flex; flex-direction: column; gap: 10px;">
+        <div style="font-size: 12px; color: var(--muted);" id="extraBoxCoords"></div>
+        <input type="text" id="extraTextInput" placeholder="Type exact visible text inside box..." />
+        <div class="row" style="justify-content: flex-end;">
+          <button id="saveExtraBtn" class="primary">Add Box</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="codebookModal">
+    <div class="modal">
+      <div class="modal-head">
+        <span>DarkLens Labelling Codebook (Offline)</span>
+        <button id="closeCodebookBtn">Close</button>
+      </div>
+      <div class="modal-body" id="codebookBody"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const state = {
+        schema: { categories: [], screen_types: [], codebook_md: "" },
+        allItems: [],
+        filteredItems: [],
+        perApp: {},
+        labeller: "default",
+        appFilter: "__ALL__",
+        currentId: null,
+        currentDetail: null,
+        selectedLineIds: new Set(),
+        stagedExtraBoxes: [],
+        drawMode: false,
+        showLineTags: true,
+        actualZoom: false,
+        hoveredInstanceId: null,
+        dragStart: null,
+        pendingDraftBbox: null,
+        saveTimer: null,
+      };
+
+      const el = {
+        labellerBadge: document.getElementById("labellerBadge"),
+        progressFill: document.getElementById("progressFill"),
+        progressText: document.getElementById("progressText"),
+        appProgressStrip: document.getElementById("appProgressStrip"),
+        appFilter: document.getElementById("appFilter"),
+        itemSelect: document.getElementById("itemSelect"),
+        prevBtn: document.getElementById("prevBtn"),
+        nextBtn: document.getElementById("nextBtn"),
+        nextUnlabelledBtn: document.getElementById("nextUnlabelledBtn"),
+        saveStatus: document.getElementById("saveStatus"),
+        codebookBtn: document.getElementById("codebookBtn"),
+        currentItemLabel: document.getElementById("currentItemLabel"),
+        dimsBadge: document.getElementById("dimsBadge"),
+        drawMissingBtn: document.getElementById("drawMissingBtn"),
+        toggleLabelsBtn: document.getElementById("toggleLabelsBtn"),
+        toggleZoomBtn: document.getElementById("toggleZoomBtn"),
+        emptyState: document.getElementById("emptyState"),
+        canvasStage: document.getElementById("canvasStage"),
+        screenImg: document.getElementById("screenImg"),
+        overlaySvg: document.getElementById("overlaySvg"),
+        screenTypeSelect: document.getElementById("screenTypeSelect"),
+        noDpBtn: document.getElementById("noDpBtn"),
+        clearSelBtn: document.getElementById("clearSelBtn"),
+        stagedLinesChips: document.getElementById("stagedLinesChips"),
+        stagedExtraChips: document.getElementById("stagedExtraChips"),
+        newCategorySelect: document.getElementById("newCategorySelect"),
+        newNoteInput: document.getElementById("newNoteInput"),
+        newUncertainCheck: document.getElementById("newUncertainCheck"),
+        groupBtn: document.getElementById("groupBtn"),
+        instancesCount: document.getElementById("instancesCount"),
+        instancesList: document.getElementById("instancesList"),
+        ocrLinesCount: document.getElementById("ocrLinesCount"),
+        ocrLinesList: document.getElementById("ocrLinesList"),
+        extraTextModal: document.getElementById("extraTextModal"),
+        extraBoxCoords: document.getElementById("extraBoxCoords"),
+        extraTextInput: document.getElementById("extraTextInput"),
+        cancelExtraBtn: document.getElementById("cancelExtraBtn"),
+        saveExtraBtn: document.getElementById("saveExtraBtn"),
+        codebookModal: document.getElementById("codebookModal"),
+        codebookBody: document.getElementById("codebookBody"),
+        closeCodebookBtn: document.getElementById("closeCodebookBtn"),
+      };
+
+      async function apiGet(url) {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error(await res.text());
+        return res.json();
+      }
+
+      async function apiPost(url, body) {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Save failed");
+        return data;
+      }
+
+      function setSaveStatus(kind, msg) {
+        el.saveStatus.className = "badge " + kind;
+        el.saveStatus.textContent = msg;
+      }
+
+      function updateProgress(total, labelled, perApp) {
+        state.perApp = perApp || {};
+        const pct = total > 0 ? Math.round((100 * labelled) / total) : 0;
+        el.progressFill.style.width = pct + "%";
+        el.progressText.textContent = `${labelled} / ${total} (${pct}%)`;
+
+        el.appProgressStrip.innerHTML = "";
+        const allPill = document.createElement("span");
+        allPill.className = "app-pill" + (state.appFilter === "__ALL__" ? " active" : "");
+        allPill.textContent = `All (${labelled}/${total})`;
+        allPill.onclick = () => applyAppFilter("__ALL__");
+        el.appProgressStrip.appendChild(allPill);
+
+        for (const app of Object.keys(state.perApp).sort()) {
+          const s = state.perApp[app];
+          const pill = document.createElement("span");
+          pill.className =
+            "app-pill" +
+            (state.appFilter === app ? " active" : "") +
+            (s.total > 0 && s.labelled === s.total ? " complete" : "");
+          pill.textContent = `${app}: ${s.labelled}/${s.total}`;
+          pill.onclick = () => applyAppFilter(app);
+          el.appProgressStrip.appendChild(pill);
+        }
+      }
+
+      function populateFilters() {
+        const prevApp = state.appFilter;
+        const apps = Array.from(new Set(state.allItems.map((it) => it.app))).sort();
+        el.appFilter.innerHTML = '<option value="__ALL__">All apps</option>';
+        for (const app of apps) {
+          const opt = document.createElement("option");
+          opt.value = app;
+          opt.textContent = app;
+          el.appFilter.appendChild(opt);
+        }
+        el.appFilter.value = apps.includes(prevApp) ? prevApp : "__ALL__";
+        state.appFilter = el.appFilter.value;
+
+        state.filteredItems =
+          state.appFilter === "__ALL__"
+            ? state.allItems
+            : state.allItems.filter((it) => it.app === state.appFilter);
+
+        el.itemSelect.innerHTML = "";
+        for (const it of state.filteredItems) {
+          const opt = document.createElement("option");
+          opt.value = it.id;
+          const mark = it.labelled ? "[done]" : "[todo]";
+          opt.textContent = `${mark} ${it.id}`;
+          el.itemSelect.appendChild(opt);
+        }
+        if (state.currentId && state.filteredItems.some((it) => it.id === state.currentId)) {
+          el.itemSelect.value = state.currentId;
+        }
+      }
+
+      function applyAppFilter(app) {
+        state.appFilter = app;
+        populateFilters();
+        if (state.filteredItems.length > 0 && !state.filteredItems.some((it) => it.id === state.currentId)) {
+          loadItem(state.filteredItems[0].id);
+        }
+      }
+
+      function updateNavButtons() {
+        const idx = state.filteredItems.findIndex((it) => it.id === state.currentId);
+        el.prevBtn.disabled = idx <= 0;
+        el.nextBtn.disabled = idx < 0 || idx >= state.filteredItems.length - 1;
+        el.nextUnlabelledBtn.disabled = !state.allItems.some((it) => !it.labelled);
+      }
+
+      function assignedLineMap() {
+        const map = new Map();
+        const instances = state.currentDetail?.label?.instances || [];
+        for (const inst of instances) {
+          for (const lid of inst.line_ids || []) {
+            map.set(lid, inst.instance_id);
+          }
+        }
+        return map;
+      }
+
+      function renderOverlay() {
+        const detail = state.currentDetail;
+        if (!detail) return;
+        const w = detail.width || el.screenImg.naturalWidth || 1000;
+        const h = detail.height || el.screenImg.naturalHeight || 1000;
+        el.overlaySvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+        el.overlaySvg.innerHTML = "";
+
+        const assigned = assignedLineMap();
+        const highlightedLines = new Set();
+        const highlightedExtras = new Set();
+        if (state.hoveredInstanceId !== null) {
+          const inst = (detail.label.instances || []).find((i) => i.instance_id === state.hoveredInstanceId);
+          if (inst) {
+            for (const lid of inst.line_ids || []) highlightedLines.add(lid);
+            for (const eb of inst.extra_boxes || []) highlightedExtras.add(JSON.stringify(eb.bbox));
+          }
+        }
+
+        const ns = "http://www.w3.org/2000/svg";
+        for (const line of detail.ocr.lines || []) {
+          const [bx, by, bw, bh] = line.bbox;
+          const rect = document.createElementNS(ns, "rect");
+          rect.setAttribute("x", bx);
+          rect.setAttribute("y", by);
+          rect.setAttribute("width", bw);
+          rect.setAttribute("height", bh);
+
+          let cls = "ocr-box";
+          if (assigned.has(line.line_id)) cls += " assigned";
+          if (state.selectedLineIds.has(line.line_id)) cls += " selected";
+          if (highlightedLines.has(line.line_id)) cls += " highlighted";
+          rect.setAttribute("class", cls);
+
+          const title = document.createElementNS(ns, "title");
+          title.textContent = `#${line.line_id} (${line.conf}): ${line.text}`;
+          rect.appendChild(title);
+
+          rect.addEventListener("click", (ev) => {
+            if (state.drawMode) return;
+            ev.stopPropagation();
+            toggleLineSelection(line.line_id);
+          });
+          el.overlaySvg.appendChild(rect);
+
+          if (state.showLineTags) {
+            const bg = document.createElementNS(ns, "rect");
+            const tagY = Math.max(0, by - 18);
+            bg.setAttribute("x", bx);
+            bg.setAttribute("y", tagY);
+            bg.setAttribute("width", 32);
+            bg.setAttribute("height", 18);
+            bg.setAttribute("rx", 3);
+            bg.setAttribute(
+              "fill",
+              state.selectedLineIds.has(line.line_id)
+                ? "#f59e0b"
+                : assigned.has(line.line_id)
+                ? "#22c55e"
+                : "#38bdf8"
+            );
+            bg.setAttribute("pointer-events", "none");
+            el.overlaySvg.appendChild(bg);
+
+            const txt = document.createElementNS(ns, "text");
+            txt.setAttribute("x", bx + 4);
+            txt.setAttribute("y", tagY + 14);
+            txt.setAttribute("class", "box-tag");
+            txt.textContent = String(line.line_id);
+            el.overlaySvg.appendChild(txt);
+          }
+        }
+
+        // Render committed and staged extra_boxes
+        const allExtras = [];
+        for (const inst of detail.label.instances || []) {
+          for (const eb of inst.extra_boxes || []) {
+            allExtras.push({ ...eb, label: `I${inst.instance_id}: ${eb.text}` });
+          }
+        }
+        for (const eb of state.stagedExtraBoxes) {
+          allExtras.push({ ...eb, label: `Staged: ${eb.text}` });
+        }
+        for (const eb of allExtras) {
+          const [ex, ey, ew, eh] = eb.bbox;
+          const rect = document.createElementNS(ns, "rect");
+          rect.setAttribute("x", ex);
+          rect.setAttribute("y", ey);
+          rect.setAttribute(
+            "class",
+            "extra-box" + (highlightedExtras.has(JSON.stringify(eb.bbox)) ? " highlighted" : "")
+          );
+          rect.setAttribute("width", ew);
+          rect.setAttribute("height", eh);
+          const title = document.createElementNS(ns, "title");
+          title.textContent = eb.label;
+          rect.appendChild(title);
+          el.overlaySvg.appendChild(rect);
+        }
+      }
+
+      function renderStaging() {
+        const linesById = new Map((state.currentDetail?.ocr?.lines || []).map((l) => [l.line_id, l]));
+        el.stagedLinesChips.innerHTML = "";
+        for (const lid of Array.from(state.selectedLineIds).sort((a, b) => a - b)) {
+          const line = linesById.get(lid);
+          const chip = document.createElement("span");
+          chip.className = "chip";
+          const txt = document.createElement("span");
+          txt.className = "txt";
+          txt.textContent = `#${lid}: ${line ? line.text : ""}`;
+          const rm = document.createElement("button");
+          rm.textContent = "x";
+          rm.onclick = () => toggleLineSelection(lid);
+          chip.append(txt, rm);
+          el.stagedLinesChips.appendChild(chip);
+        }
+
+        el.stagedExtraChips.innerHTML = "";
+        state.stagedExtraBoxes.forEach((eb, idx) => {
+          const chip = document.createElement("span");
+          chip.className = "chip";
+          chip.style.borderColor = "#ec4899";
+          const txt = document.createElement("span");
+          txt.className = "txt";
+          txt.textContent = `+Box: ${eb.text}`;
+          const rm = document.createElement("button");
+          rm.textContent = "x";
+          rm.onclick = () => {
+            state.stagedExtraBoxes.splice(idx, 1);
+            renderAll();
+          };
+          chip.append(txt, rm);
+          el.stagedExtraChips.appendChild(chip);
+        });
+
+        el.groupBtn.disabled = state.selectedLineIds.size === 0 && state.stagedExtraBoxes.length === 0;
+      }
+
+      function renderInstances() {
+        const label = state.currentDetail?.label;
+        const instances = label?.instances || [];
+        el.instancesCount.textContent = String(instances.length);
+        el.instancesList.innerHTML = "";
+
+        if (instances.length === 0) {
+          const p = document.createElement("div");
+          p.style.color = "var(--muted)";
+          p.style.fontSize = "12px";
+          p.textContent = label?.no_dp_confirmed
+            ? "Confirmed: no dark patterns on this screen."
+            : "No instances grouped yet.";
+          el.instancesList.appendChild(p);
+          return;
+        }
+
+        const linesById = new Map((state.currentDetail?.ocr?.lines || []).map((l) => [l.line_id, l]));
+        instances.forEach((inst, idx) => {
+          const card = document.createElement("div");
+          card.className = "instance-card" + (state.hoveredInstanceId === inst.instance_id ? " hovered" : "");
+          card.onmouseenter = () => {
+            state.hoveredInstanceId = inst.instance_id;
+            renderOverlay();
+          };
+          card.onmouseleave = () => {
+            state.hoveredInstanceId = null;
+            renderOverlay();
+          };
+
+          const head = document.createElement("div");
+          head.className = "instance-head";
+
+          const idSpan = document.createElement("strong");
+          idSpan.textContent = `#${inst.instance_id}`;
+
+          const catSel = document.createElement("select");
+          catSel.style.flex = "1";
+          for (const cat of state.schema.categories) {
+            const opt = document.createElement("option");
+            opt.value = cat;
+            opt.textContent = cat;
+            catSel.appendChild(opt);
+          }
+          catSel.value = inst.category;
+          catSel.onchange = () => {
+            inst.category = catSel.value;
+            autosaveNow();
+          };
+
+          const delBtn = document.createElement("button");
+          delBtn.className = "danger";
+          delBtn.textContent = "Delete";
+          delBtn.style.padding = "3px 7px";
+          delBtn.onclick = () => {
+            instances.splice(idx, 1);
+            autosaveNow();
+            renderAll();
+          };
+
+          head.append(idSpan, catSel, delBtn);
+
+          const chips = document.createElement("div");
+          chips.className = "chips";
+          for (const lid of inst.line_ids || []) {
+            const l = linesById.get(lid);
+            const c = document.createElement("span");
+            c.className = "chip";
+            c.title = l ? l.text : "";
+            c.textContent = `#${lid}: ${l ? l.text : ""}`;
+            chips.appendChild(c);
+          }
+          for (const eb of inst.extra_boxes || []) {
+            const c = document.createElement("span");
+            c.className = "chip";
+            c.style.borderColor = "#ec4899";
+            c.textContent = `+Box: ${eb.text}`;
+            chips.appendChild(c);
+          }
+
+          const metaRow = document.createElement("div");
+          metaRow.className = "row";
+
+          const uncLabel = document.createElement("label");
+          uncLabel.style.minWidth = "auto";
+          uncLabel.style.display = "flex";
+          uncLabel.style.alignItems = "center";
+          uncLabel.style.gap = "5px";
+          uncLabel.style.color = "var(--text)";
+          const uncChk = document.createElement("input");
+          uncChk.type = "checkbox";
+          uncChk.checked = Boolean(inst.uncertain);
+          uncChk.onchange = () => {
+            inst.uncertain = uncChk.checked;
+            autosaveNow();
+          };
+          uncLabel.append(uncChk, document.createTextNode("Uncertain"));
+
+          const noteInp = document.createElement("input");
+          noteInp.type = "text";
+          noteInp.value = inst.note || "";
+          noteInp.placeholder = "Note...";
+          noteInp.onchange = () => {
+            inst.note = noteInp.value;
+            autosaveNow();
+          };
+
+          metaRow.append(uncLabel, noteInp);
+          card.append(head, chips, metaRow);
+          el.instancesList.appendChild(card);
+        });
+      }
+
+      function renderOcrList() {
+        const lines = state.currentDetail?.ocr?.lines || [];
+        const assigned = assignedLineMap();
+        el.ocrLinesCount.textContent = String(lines.length);
+        el.ocrLinesList.innerHTML = "";
+
+        for (const line of lines) {
+          const row = document.createElement("div");
+          let cls = "ocr-line-row";
+          if (assigned.has(line.line_id)) cls += " assigned";
+          if (state.selectedLineIds.has(line.line_id)) cls += " selected";
+          row.className = cls;
+
+          const idTag = document.createElement("span");
+          idTag.style.fontWeight = "700";
+          idTag.style.color = "var(--accent)";
+          idTag.textContent = `#${line.line_id}`;
+
+          const txt = document.createElement("span");
+          txt.style.flex = "1";
+          txt.textContent = line.text;
+
+          const conf = document.createElement("span");
+          conf.style.color = "var(--muted)";
+          conf.textContent = `${Math.round(line.conf)}%`;
+
+          row.append(idTag, txt, conf);
+          row.onclick = () => toggleLineSelection(line.line_id);
+          el.ocrLinesList.appendChild(row);
+        }
+      }
+
+      function renderMetadata() {
+        const label = state.currentDetail?.label;
+        if (!label) return;
+        el.screenTypeSelect.value = label.screen_type || "";
+        if (label.no_dp_confirmed) {
+          el.noDpBtn.className = "success";
+          el.noDpBtn.textContent = "Confirmed: No dark patterns on this screen (click to undo)";
+        } else {
+          el.noDpBtn.className = "";
+          el.noDpBtn.textContent = "No dark patterns on this screen";
+        }
+      }
+
+      function renderAll() {
+        renderMetadata();
+        renderStaging();
+        renderInstances();
+        renderOcrList();
+        renderOverlay();
+        updateNavButtons();
+      }
+
+      function toggleLineSelection(lineId) {
+        if (state.selectedLineIds.has(lineId)) {
+          state.selectedLineIds.delete(lineId);
+        } else {
+          state.selectedLineIds.add(lineId);
+        }
+        renderStaging();
+        renderOcrList();
+        renderOverlay();
+      }
+
+      async function autosaveNow() {
+        if (!state.currentDetail) return;
+        const itemId = state.currentDetail.id;
+        const payload = state.currentDetail.label;
+        setSaveStatus("saving", "Saving...");
+        try {
+          const res = await apiPost("/api/label", { id: itemId, label: payload });
+          state.currentDetail.label = res.label;
+          const labelled = Boolean(res.label.no_dp_confirmed) || res.label.instances.length > 0;
+          const itemRef = state.allItems.find((it) => it.id === itemId);
+          if (itemRef) {
+            itemRef.labelled = labelled;
+            itemRef.screen_type = res.label.screen_type;
+            itemRef.no_dp_confirmed = res.label.no_dp_confirmed;
+            itemRef.n_instances = res.label.instances.length;
+          }
+          updateProgress(res.progress.total, res.progress.labelled, res.progress.per_app);
+          populateFilters();
+          setSaveStatus("saved", "Saved");
+        } catch (err) {
+          setSaveStatus("error", "Save error: " + err.message);
+        }
+      }
+
+      async function loadItem(itemId) {
+        state.currentId = itemId;
+        state.selectedLineIds.clear();
+        state.stagedExtraBoxes = [];
+        state.hoveredInstanceId = null;
+        setSaveStatus("saving", "Loading...");
+        try {
+          const detail = await apiGet(`/api/item?id=${encodeURIComponent(itemId)}`);
+          state.currentDetail = detail;
+          el.emptyState.style.display = "none";
+          el.canvasStage.style.display = "inline-block";
+          el.currentItemLabel.textContent = detail.id;
+          el.dimsBadge.textContent = `${detail.width} x ${detail.height}`;
+          el.screenImg.src = `/api/image?id=${encodeURIComponent(itemId)}&t=${Date.now()}`;
+          el.itemSelect.value = itemId;
+          setSaveStatus("saved", "Loaded");
+          renderAll();
+        } catch (err) {
+          setSaveStatus("error", "Load error: " + err.message);
+        }
+      }
+
+      function setupDrawHandlers() {
+        const ns = "http://www.w3.org/2000/svg";
+        let draftEl = null;
+
+        function clientToImageCoords(ev) {
+          const rect = el.overlaySvg.getBoundingClientRect();
+          const w = state.currentDetail?.width || el.screenImg.naturalWidth || 1;
+          const h = state.currentDetail?.height || el.screenImg.naturalHeight || 1;
+          const x = Math.max(0, Math.min(w, ((ev.clientX - rect.left) / rect.width) * w));
+          const y = Math.max(0, Math.min(h, ((ev.clientY - rect.top) / rect.height) * h));
+          return { x, y };
+        }
+
+        el.overlaySvg.addEventListener("mousedown", (ev) => {
+          if (!state.drawMode || !state.currentDetail) return;
+          ev.preventDefault();
+          const pt = clientToImageCoords(ev);
+          state.dragStart = pt;
+          draftEl = document.createElementNS(ns, "rect");
+          draftEl.setAttribute("class", "draft-box");
+          draftEl.setAttribute("x", pt.x);
+          draftEl.setAttribute("y", pt.y);
+          draftEl.setAttribute("width", 1);
+          draftEl.setAttribute("height", 1);
+          el.overlaySvg.appendChild(draftEl);
+        });
+
+        window.addEventListener("mousemove", (ev) => {
+          if (!state.dragStart || !draftEl) return;
+          const pt = clientToImageCoords(ev);
+          const x = Math.min(state.dragStart.x, pt.x);
+          const y = Math.min(state.dragStart.y, pt.y);
+          const w = Math.abs(pt.x - state.dragStart.x);
+          const h = Math.abs(pt.y - state.dragStart.y);
+          draftEl.setAttribute("x", x);
+          draftEl.setAttribute("y", y);
+          draftEl.setAttribute("width", w);
+          draftEl.setAttribute("height", h);
+        });
+
+        window.addEventListener("mouseup", (ev) => {
+          if (!state.dragStart || !draftEl) return;
+          const pt = clientToImageCoords(ev);
+          const x = Math.round(Math.min(state.dragStart.x, pt.x));
+          const y = Math.round(Math.min(state.dragStart.y, pt.y));
+          const w = Math.round(Math.abs(pt.x - state.dragStart.x));
+          const h = Math.round(Math.abs(pt.y - state.dragStart.y));
+          draftEl.remove();
+          draftEl = null;
+          state.dragStart = null;
+
+          if (w >= 5 && h >= 5) {
+            state.pendingDraftBbox = [x, y, w, h];
+            el.extraBoxCoords.textContent = `Box [x=${x}, y=${y}, w=${w}, h=${h}]`;
+            el.extraTextInput.value = "";
+            el.extraTextModal.classList.add("open");
+            el.extraTextInput.focus();
+          }
+        });
+      }
+
+      function bindControls() {
+        el.appFilter.onchange = () => applyAppFilter(el.appFilter.value);
+        el.itemSelect.onchange = () => loadItem(el.itemSelect.value);
+
+        el.prevBtn.onclick = () => {
+          const idx = state.filteredItems.findIndex((it) => it.id === state.currentId);
+          if (idx > 0) loadItem(state.filteredItems[idx - 1].id);
+        };
+        el.nextBtn.onclick = () => {
+          const idx = state.filteredItems.findIndex((it) => it.id === state.currentId);
+          if (idx >= 0 && idx < state.filteredItems.length - 1) {
+            loadItem(state.filteredItems[idx + 1].id);
+          }
+        };
+        el.nextUnlabelledBtn.onclick = () => {
+          const next = state.allItems.find((it) => !it.labelled && it.id !== state.currentId)
+            || state.allItems.find((it) => !it.labelled);
+          if (next) {
+            if (state.appFilter !== "__ALL__" && next.app !== state.appFilter) {
+              state.appFilter = "__ALL__";
+              populateFilters();
+            }
+            loadItem(next.id);
+          }
+        };
+
+        el.screenTypeSelect.onchange = () => {
+          if (!state.currentDetail) return;
+          state.currentDetail.label.screen_type = el.screenTypeSelect.value;
+          autosaveNow();
+        };
+
+        el.noDpBtn.onclick = () => {
+          if (!state.currentDetail) return;
+          const label = state.currentDetail.label;
+          if (!label.no_dp_confirmed && label.instances.length > 0) {
+            if (!window.confirm(`Clear ${label.instances.length} existing instance(s) and confirm no dark patterns?`)) {
+              return;
+            }
+            label.instances = [];
+          }
+          label.no_dp_confirmed = !label.no_dp_confirmed;
+          autosaveNow();
+          renderAll();
+        };
+
+        el.clearSelBtn.onclick = () => {
+          state.selectedLineIds.clear();
+          state.stagedExtraBoxes = [];
+          renderStaging();
+          renderOcrList();
+          renderOverlay();
+        };
+
+        el.groupBtn.onclick = () => {
+          if (!state.currentDetail) return;
+          if (state.selectedLineIds.size === 0 && state.stagedExtraBoxes.length === 0) return;
+          const label = state.currentDetail.label;
+          const nextId =
+            label.instances.reduce((mx, inst) => Math.max(mx, Number(inst.instance_id) || 0), 0) + 1;
+          label.instances.push({
+            instance_id: nextId,
+            category: el.newCategorySelect.value,
+            uncertain: el.newUncertainCheck.checked,
+            line_ids: Array.from(state.selectedLineIds).sort((a, b) => a - b),
+            extra_boxes: state.stagedExtraBoxes.slice(),
+            note: el.newNoteInput.value.trim(),
+          });
+          label.no_dp_confirmed = false;
+          state.selectedLineIds.clear();
+          state.stagedExtraBoxes = [];
+          el.newUncertainCheck.checked = false;
+          el.newNoteInput.value = "";
+          autosaveNow();
+          renderAll();
+        };
+
+        el.drawMissingBtn.onclick = () => {
+          state.drawMode = !state.drawMode;
+          el.drawMissingBtn.className = state.drawMode ? "active-mode" : "";
+          el.drawMissingBtn.textContent = state.drawMode ? "Drawing box (drag)..." : "+ Add missing text";
+          el.canvasStage.classList.toggle("draw-mode", state.drawMode);
+        };
+
+        el.toggleLabelsBtn.onclick = () => {
+          state.showLineTags = !state.showLineTags;
+          el.toggleLabelsBtn.textContent = state.showLineTags ? "Hide IDs" : "Show IDs";
+          renderOverlay();
+        };
+
+        el.toggleZoomBtn.onclick = () => {
+          state.actualZoom = !state.actualZoom;
+          el.canvasStage.classList.toggle("actual-size", state.actualZoom);
+          el.toggleZoomBtn.textContent = state.actualZoom ? "Zoom: 1:1" : "Zoom: Fit";
+        };
+
+        el.cancelExtraBtn.onclick = () => {
+          state.pendingDraftBbox = null;
+          el.extraTextModal.classList.remove("open");
+        };
+        el.saveExtraBtn.onclick = () => {
+          if (!state.pendingDraftBbox) return;
+          const text = el.extraTextInput.value.trim();
+          state.stagedExtraBoxes.push({ bbox: state.pendingDraftBbox, text });
+          state.pendingDraftBbox = null;
+          el.extraTextModal.classList.remove("open");
+          state.drawMode = false;
+          el.drawMissingBtn.className = "";
+          el.drawMissingBtn.textContent = "+ Add missing text";
+          el.canvasStage.classList.remove("draw-mode");
+          renderAll();
+        };
+        el.extraTextInput.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter") el.saveExtraBtn.click();
+          if (ev.key === "Escape") el.cancelExtraBtn.click();
+        });
+
+        el.codebookBtn.onclick = () => el.codebookModal.classList.add("open");
+        el.closeCodebookBtn.onclick = () => el.codebookModal.classList.remove("open");
+
+        document.addEventListener("keydown", (ev) => {
+          if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+          if (ev.key === "[") el.prevBtn.click();
+          if (ev.key === "]") el.nextBtn.click();
+        });
+      }
+
+      async function init() {
+        bindControls();
+        setupDrawHandlers();
+        const [schema, itemsResp] = await Promise.all([apiGet("/api/schema"), apiGet("/api/items")]);
+        state.schema = schema;
+        el.codebookBody.textContent = schema.codebook_md || "Codebook unavailable.";
+
+        for (const cat of schema.categories || []) {
+          const opt = document.createElement("option");
+          opt.value = cat;
+          opt.textContent = cat;
+          el.newCategorySelect.appendChild(opt);
+        }
+        for (const st of schema.screen_types || []) {
+          const opt = document.createElement("option");
+          opt.value = st;
+          opt.textContent = st;
+          el.screenTypeSelect.appendChild(opt);
+        }
+
+        state.labeller = itemsResp.labeller || "default";
+        el.labellerBadge.textContent = `labeller: ${state.labeller}`;
+        state.allItems = itemsResp.items || [];
+        updateProgress(itemsResp.total || 0, itemsResp.labelled || 0, itemsResp.per_app || {});
+        populateFilters();
+
+        if (state.filteredItems.length > 0) {
+          const firstTodo = state.filteredItems.find((it) => !it.labelled) || state.filteredItems[0];
+          await loadItem(firstTodo.id);
+        } else {
+          updateNavButtons();
+        }
+      }
+
+      init().catch((err) => {
+        setSaveStatus("error", "Init error: " + err.message);
+      });
+    })();
+  </script>
+</body>
+</html>
