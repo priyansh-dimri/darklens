@@ -1,0 +1,12 @@
+{
+  "lang": "eng",
+  "word_conf_min": 30,
+  "line_min_chars": 4,
+  "max_non_ascii_letter_ratio": 0.5,
+  "upscale_if_width_lt": 1200,
+  "upscale_factor": 2,
+  "invert_if_mean_luminance_lt": 0.4,
+  "candidate_psm": [6, 11, 12],
+  "candidate_preprocess": ["none", "rule"],
+  "rupee_replacement": "Rs"
+}

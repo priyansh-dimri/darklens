@@ -1,0 +1,42 @@
+{
+  "categories": [
+    "URGENCY",
+    "SCARCITY",
+    "SOCIAL_PROOF",
+    "CONFIRMSHAMING",
+    "TRICK_WORDING",
+    "HIDDEN_COST_OR_SNEAKING",
+    "FORCED_ACTION",
+    "SUBSCRIPTION_TRAP",
+    "DISGUISED_AD",
+    "OTHER"
+  ],
+  "screen_types": [
+    "home",
+    "search",
+    "product",
+    "cart",
+    "checkout",
+    "offers",
+    "tracking",
+    "subscription",
+    "popup",
+    "other"
+  ],
+  "augmentation": {
+    "p": 0.3,
+    "min_edits": 1,
+    "max_edits": 2,
+    "edit_types": [
+      "o_0_swap",
+      "l_1_I_swap",
+      "rn_m_swap",
+      "s_5_swap",
+      "drop_punct",
+      "flip_word_case",
+      "split_line",
+      "insert_stray_char",
+      "replace_number"
+    ]
+  }
+}
