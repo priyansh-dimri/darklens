@@ -1,0 +1,45 @@
+# Environments & Python caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+*.tmp
+.DS_Store
+
+# Agent / orchestration / internal tracking files
+.agents/
+AGENTS.md
+MILESTONES.json
+STATE.json
+JOURNAL.jsonl
+RESUME_HERE.md
+PROGRESS.md
+DECISIONS.md
+QUESTIONS.md
+ESCALATIONS.md
+BLOCKERS.md
+START_HERE.txt
+.checkpoint.lock
+STOP
+handoff/
+scripts/checkpoint.py
+scripts/resume_report.py
+scripts/check_phase.py
+
+# Docs & reference materials
+docs/
+
+# Data, screenshots, labels, models, and generated outputs
+data/
+models/
+results/
+indian_screens/
+indian_screens_web/
+labeling/labels/
+labeling/labels_*/
+scripts/make_report.py
+DarkLens_Project_Report.pdf
+REPORT.md
+FROZEN.lock
+environment.md
